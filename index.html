@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Building Housekeeping</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --bg-soft: #101827;
+      --surface: #121c2e;
+      --surface-2: #182338;
+      --accent: #22c55e;
+      --accent-soft: rgba(34,197,94,0.12);
+      --accent-strong: #16a34a;
+      --border: rgba(148,163,184,0.16);
+      --text: #e5e7eb;
+      --text-muted: #94a3b8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --info: #3b82f6;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(0,0,0,0.22);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 34%, #08111f 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, rgba(11,18,32,0.98), rgba(8,17,31,0.98));
+      border-left: 1px solid rgba(255,255,255,0.03);
+      border-right: 1px solid rgba(255,255,255,0.03);
+    }
+    .app-header {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11,18,32,0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg,#22c55e,#0ea5e9 55%,#a855f7);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.76rem; font-weight: 800; color: #042f1a;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    .brand-text h1 { font-size: 0.94rem; font-weight: 700; }
+    .brand-text p { font-size: 0.66rem; color: var(--text-muted); }
+    .role-switcher {
+      display: flex; gap: 4px; background: rgba(15,23,42,0.9);
+      border: 1px solid var(--border); border-radius: 999px; padding: 4px;
+    }
+    .role-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-size: 0.72rem; padding: 6px 10px; border-radius: 999px;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .role-btn.active { background: var(--accent-soft); color: #bbf7d0; }
+    .summary-bar { display: flex; gap: 8px; padding: 10px 16px; }
+    .summary-card {
+      flex: 1; border-radius: 14px; padding: 10px 11px; background: var(--surface);
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .summary-card .val { font-size: 1.25rem; font-weight: 700; line-height: 1; }
+    .summary-card .lbl { font-size: 0.64rem; color: var(--text-muted); margin-top: 3px; }
+    .summary-card .tag { font-size: 0.62rem; color: var(--accent); margin-top: 3px; }
+    .summary-card .tag.warn { color: #fbbf24; }
+    .summary-card .tag.closed { color: #cbd5e1; }
+    .tab-nav { display: flex; padding: 0 16px; gap: 8px; margin-bottom: 4px; }
+    .tab-btn {
+      flex: 1; border: none; background: var(--surface); color: var(--text-muted);
+      font-size: 0.78rem; padding: 11px; border-radius: 12px; cursor: pointer;
+      border: 1px solid var(--border); transition: all 0.18s;
+    }
+    .tab-btn.active { background: var(--accent-soft); color: #bbf7d0; border-color: rgba(34,197,94,0.38); }
+    .content { flex: 1; padding: 10px 16px 90px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .card {
+      background: linear-gradient(180deg, var(--surface), var(--surface-2));
+      border-radius: var(--radius); border: 1px solid var(--border); padding: 14px; box-shadow: var(--shadow);
+    }
+    .card-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 2px; }
+    .card-sub { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .field label { font-size: 0.72rem; color: var(--text-muted); }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 10px 11px; background: rgba(9,14,25,0.86);
+      border: 1px solid rgba(51,65,85,0.95); border-radius: 10px; color: var(--text);
+      font: inherit; font-size: 0.8rem;
+    }
+    .field textarea { resize: none; min-height: 64px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hint { font-size: 0.66rem; color: var(--text-muted); }
+    .btn-primary {
+      width: 100%; padding: 11px; background: linear-gradient(135deg,var(--accent),var(--accent-strong));
+      color: #052e16; font-weight: 800; font-size: 0.83rem; border: none; border-radius: 12px; cursor: pointer; margin-top: 6px;
+    }
+    .btn-secondary {
+      width: 100%; padding: 10px; background: transparent; color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; font-size: 0.78rem; cursor: pointer; margin-top: 6px;
+    }
+    .btn-sm {
+      padding: 6px 11px; border-radius: 999px; font-size: 0.7rem; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(15,23,42,0.8); color: var(--text-muted);
+    }
+    .btn-danger {
+      padding: 6px 11px; background: rgba(239,68,68,0.1); color: #fca5a5;
+      border: 1px solid rgba(239,68,68,0.4); border-radius: 999px; font-size: 0.7rem; cursor: pointer;
+    }
+    .btn-photo {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+      font-size: 0.72rem; cursor: pointer; border: 1px dashed rgba(148,163,184,0.4);
+      background: rgba(15,23,42,0.6); color: #93c5fd; margin-top: 4px;
+    }
+    .item-card {
+      background: rgba(7,12,22,0.72); border: 1px solid var(--border); border-radius: 13px; padding: 12px; margin-bottom: 8px;
+    }
+    .item-card:last-child { margin-bottom: 0; }
+    .item-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .item-title { font-size: 0.82rem; font-weight: 700; line-height: 1.3; }
+    .item-meta { font-size: 0.68rem; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
+    .item-desc { font-size: 0.74rem; color: var(--text-muted); margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border); }
+    .pill { display: inline-flex; align-items: center; font-size: 0.65rem; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+    .pill-open { background: rgba(248,113,113,0.1); color: #fecaca; border: 1px solid rgba(248,113,113,0.5); }
+    .pill-progress { background: rgba(59,130,246,0.12); color: #bfdbfe; border: 1px solid rgba(59,130,246,0.5); }
+    .pill-done { background: rgba(52,211,153,0.12); color: #a7f3d0; border: 1px solid rgba(52,211,153,0.6); }
+    .pill-closed { background: rgba(107,114,128,0.25); color: #e5e7eb; border: 1px solid rgba(75,85,99,0.7); }
+    .pill-notdone { background: rgba(245,158,11,0.12); color: #fde68a; border: 1px solid rgba(245,158,11,0.5); }
+    .ts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .ts-box { background: rgba(15,23,42,0.6); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+    .ts-label { font-size: 0.62rem; color: var(--text-muted); margin-bottom: 2px; }
+    .ts-value { font-size: 0.7rem; color: var(--text); line-height: 1.4; }
+    .photo-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .photo-link {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.68rem; color: #93c5fd; text-decoration: none;
+      padding: 4px 10px; border-radius: 999px; background: rgba(30,64,175,0.12); border: 1px solid rgba(59,130,246,0.25);
+    }
+    .update-section {
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(148,163,184,0.2);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .update-section select, .update-section textarea, .update-section input[type="password"] {
+      width: 100%; padding: 8px 10px; background: rgba(15,23,42,0.9); border: 1px solid rgba(51,65,85,0.9);
+      border-radius: 10px; color: var(--text); font: inherit; font-size: 0.76rem;
+    }
+    .update-section textarea { border-color: rgba(245,158,11,0.4); resize: none; min-height: 52px; }
+    .remark-badge {
+      display: inline-block; font-size: 0.67rem; color: #fde68a; background: rgba(245,158,11,0.1);
+      border: 1px solid rgba(245,158,11,0.3); border-radius: 8px; padding: 3px 8px; margin-top: 5px;
+    }
+    .admin-actions { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .filter-chip {
+      padding: 5px 11px; border-radius: 999px; font-size: 0.7rem; background: rgba(15,23,42,0.66);
+      border: 1px solid var(--border); color: var(--text-muted); cursor: pointer;
+    }
+    .filter-chip.active { background: var(--accent-soft); color: #bbf7d0; border-color: rgba(34,197,94,0.38); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .empty { text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 0.8rem; }
+    .empty .icon { font-size: 1.7rem; margin-bottom: 8px; }
+    .accordion-group { display: flex; flex-direction: column; gap: 10px; }
+    .accordion-head {
+      width: 100%; background: rgba(7,12,22,0.68); border: 1px solid var(--border); border-radius: 13px;
+      padding: 11px 12px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; color: var(--text);
+    }
+    .accordion-head .left { display: flex; align-items: center; gap: 8px; }
+    .accordion-title { font-size: 0.8rem; font-weight: 700; }
+    .accordion-count { font-size: 0.68rem; color: var(--text-muted); }
+    .accordion-body { display: none; margin-top: 8px; }
+    .accordion-item.open .accordion-body { display: block; }
+    .login-card { display: none; }
+    .login-card.active { display: block; }
+    .role-note {
+      margin-top: 6px; font-size: 0.67rem; color: var(--text-muted);
+      background: rgba(15,23,42,0.5); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .role-banner {
+      margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(34,197,94,0.08);
+      border: 1px solid rgba(34,197,94,0.2); font-size: 0.72rem; color: #d1fae5;
+    }
+    .muted-sep { height: 1px; background: var(--border); margin: 8px 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo">HK</div>
+      <div class="brand-text">
+        <h1>BuildingHK</h1>
+        <p>12-floor housekeeping</p>
+      </div>
+    </div>
+    <div class="role-switcher">
+      <button class="role-btn active" data-role="resident">Resident</button>
+      <button class="role-btn" data-role="staff">Staff</button>
+      <button class="role-btn" data-role="admin">Admin</button>
+    </div>
+  </header>
+
+  <div class="summary-bar">
+    <div class="summary-card">
+      <div class="val" id="summary-open">0</div>
+      <div class="lbl">Open complaints</div>
+      <div class="tag">Pending action</div>
+    </div>
+    <div class="summary-card">
+      <div class="val" id="summary-done">0</div>
+      <div class="lbl">Tasks done</div>
+      <div class="tag">Today</div>
+    </div>
+    <div class="summary-card">
+      <div class="val" id="summary-closed">0</div>
+      <div class="lbl">Closed</div>
+      <div class="tag closed">Verified</div>
+    </div>
+  </div>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" data-view="complaints">Complaints</button>
+    <button class="tab-btn" data-view="tasks">Daily Tasks</button>
+  </div>
+
+  <div class="content">
+    <div class="card login-card" id="staff-login-card">
+      <div class="card-title">Staff access</div>
+      <div class="card-sub">Enter password to update tasks and complaints.</div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="staff-password" placeholder="Enter staff password" />
+      </div>
+      <button type="button" class="btn-primary" id="staff-login-btn">Open staff panel</button>
+      <div class="role-note">Resident view stays open. Staff and admin panels are protected locally in this prototype.</div>
+    </div>
+
+    <div class="card login-card" id="admin-login-card">
+      <div class="card-title">Admin access</div>
+      <div class="card-sub">Enter password for admin controls.</div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="admin-password" placeholder="Enter admin password" />
+      </div>
+      <button type="button" class="btn-primary" id="admin-login-btn">Open admin panel</button>
+      <div class="role-note">Only admin can close complaints, delete completed complaints, assign tasks, and export CSV.</div>
+    </div>
+
+    <div class="view active" id="view-complaints">
+      <div class="role-banner" id="role-banner-complaints">Resident view · raise complaints and track progress.</div>
+
+      <div id="resident-complaint-block">
+        <div class="card">
+          <div class="card-title">Raise complaint</div>
+          <div class="card-sub">Add flat details, issue, and photos.</div>
+          <form id="complaint-form">
+            <div class="field-row">
+              <div class="field">
+                <label>Date</label>
+                <input type="date" id="c-date" required />
+              </div>
+              <div class="field">
+                <label>Flat No.</label>
+                <input type="text" id="c-flat" inputmode="numeric" pattern="\d{3,4}" minlength="3" maxlength="4" placeholder="1003" required />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Floor</label>
+                <select id="c-floor">
+                  <option value="">Select</option>
+                  <option>All floors</option><option>Lift</option><option>Society premises</option><option>Ground</option>
+                  <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+                  <option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Category</label>
+                <select id="c-category">
+                  <option>Cleaning</option><option>Garbage</option><option>Lift / lobby</option>
+                  <option>Garden / common area</option><option>Other</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Details</label>
+              <textarea id="c-desc" placeholder="Short description" required></textarea>
+            </div>
+            <input type="file" id="c-photo" accept="image/*" multiple style="display:none;" />
+            <button type="button" class="btn-photo" id="btn-add-complaint-photo">📷 Add photos</button>
+            <div class="hint" id="complaint-photo-count" style="margin-top:4px;">No photos selected</div>
+            <button type="submit" class="btn-primary">Submit complaint</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="staff-complaint-block" style="display:none;">
+        <div class="card">
+          <div class="card-title">Staff complaints</div>
+          <div class="card-sub">Open complaints and update progress.</div>
+        </div>
+      </div>
+
+      <div id="admin-complaint-block" style="display:none;">
+        <div class="card">
+          <div class="card-title">Admin complaints</div>
+          <div class="card-sub">Verify, close, delete completed complaints, and export logs.</div>
+          <button type="button" class="btn-secondary" id="btn-close-all-done">Close all done complaints</button>
+          <button type="button" class="btn-secondary" id="export-complaints-admin">Download complaints CSV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Complaint board</div>
+        <div class="card-sub">Separate sections for open, done, and closed items.</div>
+        <div class="accordion-group">
+          <div class="accordion-item open" data-acc="open">
+            <button type="button" class="accordion-head">
+              <div class="left"><span class="pill pill-open">Open</span><span class="accordion-title">Open complaints</span></div>
+              <span class="accordion-count" id="count-open">0</span>
+            </button>
+            <div class="accordion-body">
+              <div id="complaint-list-open"></div>
+              <div class="empty hidden" id="complaints-empty-open"><div class="icon">📭</div>No open complaints.</div>
+            </div>
+          </div>
+          <div class="accordion-item" data-acc="done">
+            <button type="button" class="accordion-head">
+              <div class="left"><span class="pill pill-done">Done</span><span class="accordion-title">Done complaints</span></div>
+              <span class="accordion-count" id="count-done">0</span>
+            </button>
+            <div class="accordion-body">
+              <div id="complaint-list-done"></div>
+              <div class="empty hidden" id="complaints-empty-done"><div class="icon">✅</div>No done complaints.</div>
+            </div>
+          </div>
+          <div class="accordion-item" data-acc="closed">
+            <button type="button" class="accordion-head">
+              <div class="left"><span class="pill pill-closed">Closed</span><span class="accordion-title">Closed complaints</span></div>
+              <span class="accordion-count" id="count-closed">0</span>
+            </button>
+            <div class="accordion-body">
+              <div id="complaint-list-closed"></div>
+              <div class="empty hidden" id="complaints-empty-closed"><div class="icon">🔒</div>No closed complaints.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-tasks">
+      <div class="role-banner" id="role-banner-tasks">Resident view · read-only daily housekeeping status.</div>
+
+      <div id="resident-task-block">
+        <div class="card">
+          <div class="card-title">Housekeeping schedule</div>
+          <div class="card-sub">Residents can see daily work status.</div>
+        </div>
+      </div>
+
+      <div id="staff-task-block" style="display:none;">
+        <div class="card">
+          <div class="card-title">Staff checklist</div>
+          <div class="card-sub">Today's tasks are shown first. Change the date if needed.</div>
+          <div class="field">
+            <label>Filter by date</label>
+            <input type="date" id="filter-date" />
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-task-block" style="display:none;">
+        <div class="card">
+          <div class="card-title">Create daily task</div>
+          <div class="card-sub">Admin can assign BOQ-based work and export task logs.</div>
+          <form id="task-form">
+            <div class="field">
+              <label>Task type</label>
+              <select id="t-type">
+                <option>Garbage collection</option><option>Sweeping</option><option>Lift cleaning</option>
+                <option>Floor mopping</option><option>Cobweb removal</option><option>Surrounding cleaning</option><option>Other</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Date</label>
+                <input type="date" id="t-date" required />
+              </div>
+              <div class="field">
+                <label>Shift</label>
+                <select id="t-shift"><option>Morning</option><option>Afternoon</option><option>Night</option></select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Area / Floor</label>
+              <select id="t-area">
+                <option>All floors</option><option>Society premises</option><option>Lift</option><option>Ground</option>
+                <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+                <option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option>
+              </select>
+            </div>
+            <div class="field" id="t-cobweb-floors-wrap" style="display:none;">
+              <label>Cobweb floors</label>
+              <select id="t-cobweb-floors" multiple size="4">
+                <option>Ground</option><option>1</option><option>2</option><option>3</option><option>4</option>
+                <option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
+                <option>10</option><option>11</option><option>12</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Task details</label>
+              <textarea id="t-desc" placeholder="e.g. Sweep and wet mop staircase" required></textarea>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Frequency</label>
+                <select id="t-frequency"><option>Daily</option><option>Fortnightly</option><option>Weekly</option><option>Monthly</option></select>
+              </div>
+              <div class="field">
+                <label>Initial status</label>
+                <select id="t-status"><option>Pending</option><option>In progress</option><option>Done</option></select>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">Add task</button>
+            <button type="button" class="btn-secondary" id="export-tasks-admin">Download tasks CSV</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Housekeeping board</div>
+        <div class="card-sub">Residents can view. Staff updates progress. Admin manages tasks.</div>
+        <div id="task-list"></div>
+        <div class="empty" id="tasks-empty"><div class="icon">📋</div>No tasks scheduled yet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script>
+function init() {
+
+  const SUPABASE_URL = 'https://nizcdfxwetbqdcrttgid.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ZrRTm-qtp6ezWrxZx7oGGw_9aKoNzhE';
+  const SUPABASE_BUCKET = 'building-photos';
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+  let complaints = [];
+  let tasks = [];
+  const today = new Date().toISOString().slice(0, 10);
+  const STAFF_PASSWORD = 'staff123';
+  const ADMIN_PASSWORD = 'admin123';
+
+  document.getElementById('c-date').value = today;
+  document.getElementById('t-date').value = today;
+  document.getElementById('filter-date').value = today;
+
+  let requestedRole = 'resident';
+  let currentRole = 'resident';
+  let currentView = 'complaints';
+  let staffUnlocked = false;
+  let adminUnlocked = false;
+
+  const roleBtns = document.querySelectorAll('.role-btn');
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const views = document.querySelectorAll('.view');
+
+  function statusClass(s) {
+    return s === 'open' ? 'pill-open' : s === 'in_progress' ? 'pill-progress' : s === 'done' ? 'pill-done' : 'pill-closed';
+  }
+  function statusLabel(s) {
+    return s === 'open' ? 'Open' : s === 'in_progress' ? 'In progress' : s === 'done' ? 'Done' : 'Closed';
+  }
+  function taskStatusClass(s) {
+    return s === 'Pending' ? 'pill-open' : s === 'In progress' ? 'pill-progress' : s === 'Done' ? 'pill-done' : s === 'Not Done' ? 'pill-notdone' : 'pill-closed';
+  }
+
+  function setBannerText() {
+    const complaintBanner = document.getElementById('role-banner-complaints');
+    const taskBanner = document.getElementById('role-banner-tasks');
+    if (currentRole === 'resident') {
+      complaintBanner.textContent = 'Resident view · raise complaints and track progress.';
+      taskBanner.textContent = 'Resident view · read-only daily housekeeping status.';
+    } else if (currentRole === 'staff') {
+      complaintBanner.textContent = 'Staff view · update open complaints and add proof photos.';
+      taskBanner.textContent = 'Staff view · update daily task status and remarks.';
+    } else {
+      complaintBanner.textContent = 'Admin view · verify, close, export, and delete completed complaints.';
+      taskBanner.textContent = 'Admin view · create tasks, edit schedules, export, and manage records.';
+    }
+  }
+
+  function syncRoleButtons() {
+    roleBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.role === requestedRole));
+  }
+
+  function showLoginCards() {
+    document.getElementById('staff-login-card').classList.toggle('active', requestedRole === 'staff' && !staffUnlocked);
+    document.getElementById('admin-login-card').classList.toggle('active', requestedRole === 'admin' && !adminUnlocked);
+  }
+
+  function applyRole() {
+    currentRole = requestedRole === 'staff' && !staffUnlocked ? 'resident'
+      : requestedRole === 'admin' && !adminUnlocked ? 'resident'
+      : requestedRole;
+
+    document.getElementById('resident-complaint-block').style.display = currentRole === 'resident' ? 'block' : 'none';
+    document.getElementById('staff-complaint-block').style.display = currentRole === 'staff' ? 'block' : 'none';
+    document.getElementById('admin-complaint-block').style.display = currentRole === 'admin' ? 'block' : 'none';
+    document.getElementById('resident-task-block').style.display = currentRole === 'resident' ? 'block' : 'none';
+    document.getElementById('staff-task-block').style.display = currentRole === 'staff' ? 'block' : 'none';
+    document.getElementById('admin-task-block').style.display = currentRole === 'admin' ? 'block' : 'none';
+
+    setBannerText();
+    showLoginCards();
+    renderComplaints();
+    renderTasks();
+  }
+
+  roleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      requestedRole = btn.dataset.role;
+      syncRoleButtons();
+      applyRole();
+    });
+  });
+
+  document.getElementById('staff-login-btn').addEventListener('click', () => {
+    const val = document.getElementById('staff-password').value;
+    if (val !== STAFF_PASSWORD) { alert('Incorrect staff password'); return; }
+    staffUnlocked = true;
+    requestedRole = 'staff';
+    syncRoleButtons();
+    applyRole();
+  });
+
+  document.getElementById('admin-login-btn').addEventListener('click', () => {
+    const val = document.getElementById('admin-password').value;
+    if (val !== ADMIN_PASSWORD) { alert('Incorrect admin password'); return; }
+    adminUnlocked = true;
+    requestedRole = 'admin';
+    syncRoleButtons();
+    applyRole();
+  });
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentView = btn.dataset.view;
+      tabBtns.forEach(b => b.classList.toggle('active', b === btn));
+      views.forEach(v => v.classList.toggle('active', v.id === 'view-' + currentView));
+    });
+  });
+
+  document.querySelectorAll('.accordion-head').forEach(head => {
+    head.addEventListener('click', () => {
+      const parent = head.closest('.accordion-item');
+      parent.classList.toggle('open');
+    });
+  });
+
+  const flatInput = document.getElementById('c-flat');
+  const floorSelect = document.getElementById('c-floor');
+  flatInput.addEventListener('input', () => {
+    let v = flatInput.value.replace(/\D/g, '').slice(0, 4);
+    flatInput.value = v;
+    if (v.length >= 3) {
+      const fl = Math.floor(parseInt(v, 10) / 100);
+      const label = fl === 0 ? 'Ground' : String(fl);
+      Array.from(floorSelect.options).forEach(o => { if (o.value === label) floorSelect.value = label; });
+    }
+  });
+
+  function downloadCsv(filename, rows) {
+    if (!rows.length) { alert('No data.'); return; }
+    const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = filename;
+    a.click();
+  }
+
+  function readFiles(files, cb) {
+    const result = [];
+    let pending = files.length;
+    if (!pending) { cb(result); return; }
+    files.forEach((file, i) => {
+      const r = new FileReader();
+      r.onload = () => {
+        result[i] = { url: r.result, name: file.name || `photo-${i + 1}` };
+        pending--;
+        if (!pending) cb(result);
+      };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function renderComplaints() {
+    const buckets = { open: [], done: [], closed: [] };
+    complaints.forEach((c, i) => {
+      if (c.status === 'open') buckets.open.push({ ...c, idx: i });
+      else if (c.status === 'done') buckets.done.push({ ...c, idx: i });
+      else if (c.status === 'closed') buckets.closed.push({ ...c, idx: i });
+      else buckets.open.push({ ...c, idx: i });
+    });
+
+    ['open', 'done', 'closed'].forEach(key => {
+      const list = document.getElementById('complaint-list-' + key);
+      const empty = document.getElementById('complaints-empty-' + key);
+      const count = document.getElementById('count-' + key);
+      list.innerHTML = '';
+      count.textContent = buckets[key].length;
+      empty.classList.toggle('hidden', buckets[key].length > 0);
+
+      buckets[key].forEach(c => {
+        const photoHtml = (c.photos && c.photos.length)
+          ? `<div class="photo-links">${c.photos.map((p,idx)=>`<a class="photo-link" href="${p.url}" target="_blank">📷 Photo ${idx+1}</a>`).join('')}</div>`
+          : '';
+
+        const tsHtml = `
+          <div class="ts-grid">
+            <div class="ts-box">
+              <div class="ts-label">Submitted</div>
+              <div class="ts-value">${c.createdAtDisplay || '—'}</div>
+            </div>
+            <div class="ts-box">
+              <div class="ts-label">Resolved</div>
+              <div class="ts-value">${c.resolvedAtDisplay || '—'}</div>
+            </div>
+          </div>`;
+
+        let updateHtml = '';
+        if (currentRole === 'staff' || currentRole === 'admin') {
+          const opts = (currentRole === 'admin' ? ['open','in_progress','done','closed'] : ['open','in_progress','done'])
+            .map(o => `<option value="${o}" ${c.status===o?'selected':''}>${statusLabel(o)}</option>`).join('');
+          updateHtml = `
+            <div class="update-section">
+              <select data-complaint-status="${c.idx}">${opts}</select>
+              <input type="file" accept="image/*" multiple data-complaint-photo="${c.idx}" style="display:none;" />
+              <button type="button" class="btn-photo" data-complaint-photo-btn="${c.idx}">📷 Add photos</button>
+            </div>`;
+        }
+
+        let adminDelete = '';
+        if (currentRole === 'admin' && ['done', 'closed'].includes(c.status)) {
+          adminDelete = `<div class="admin-actions"><button class="btn-danger" data-complaint-delete="${c.idx}">Delete complaint</button></div>`;
+        }
+
+        const div = document.createElement('div');
+        div.className = 'item-card';
+        div.innerHTML = `
+          <div class="item-row">
+            <div>
+              <div class="item-title">Flat ${c.flat} · ${c.category}</div>
+              <div class="item-meta">${c.date} | Floor: ${c.floor || '—'}</div>
+            </div>
+            <span class="pill ${statusClass(c.status)}">${statusLabel(c.status)}</span>
+          </div>
+          <div class="item-desc">${c.desc}</div>
+          ${tsHtml}
+          ${photoHtml}
+          ${updateHtml}
+          ${adminDelete}
+        `;
+        list.appendChild(div);
+      });
+    });
+
+    document.getElementById('summary-open').textContent = buckets.open.length;
+    document.getElementById('summary-closed').textContent = buckets.closed.length;
+  }
+
+  document.getElementById('complaint-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const now = new Date();
+    const c = {
+      date: document.getElementById('c-date').value,
+      flat: document.getElementById('c-flat').value,
+      floor: document.getElementById('c-floor').value,
+      category: document.getElementById('c-category').value,
+      desc: document.getElementById('c-desc').value.trim(),
+      status: 'open',
+      photos: [],
+      createdAt: now.toISOString(),
+      createdAtDisplay: now.toLocaleString('en-IN'),
+      resolvedAt: '',
+      resolvedAtDisplay: ''
+    };
+    const files = Array.from(document.getElementById('c-photo').files || []);
+    const save = () => {
+      complaints.push(c);
+      e.target.reset();
+      document.getElementById('c-date').value = today;
+      document.getElementById('complaint-photo-count').textContent = 'No photos selected';
+      renderComplaints();
+    };
+    if (files.length) readFiles(files, photos => { c.photos = photos; save(); });
+    else save();
+  });
+
+  document.getElementById('btn-add-complaint-photo').addEventListener('click', () => document.getElementById('c-photo').click());
+  document.getElementById('c-photo').addEventListener('change', e => {
+    const n = (e.target.files || []).length;
+    document.getElementById('complaint-photo-count').textContent = n ? `${n} photo(s) selected` : 'No photos selected';
+  });
+
+  document.getElementById('view-complaints').addEventListener('change', e => {
+    const si = e.target.dataset.complaintStatus;
+    const pi = e.target.dataset.complaintPhoto;
+    if (si !== undefined) {
+      const idx = +si;
+      complaints[idx].status = e.target.value;
+      if (['done','closed'].includes(e.target.value) && !complaints[idx].resolvedAt) {
+        const n = new Date();
+        complaints[idx].resolvedAt = n.toISOString();
+        complaints[idx].resolvedAtDisplay = n.toLocaleString('en-IN');
+      }
+      if (!['done','closed'].includes(e.target.value)) {
+        complaints[idx].resolvedAt = '';
+        complaints[idx].resolvedAtDisplay = '';
+      }
+      renderComplaints();
+    }
+    if (pi !== undefined) {
+      const idx = +pi;
+      readFiles(Array.from(e.target.files || []), newPhotos => {
+        complaints[idx].photos = [...(complaints[idx].photos || []), ...newPhotos];
+        renderComplaints();
+      });
+    }
+  });
+
+  document.getElementById('view-complaints').addEventListener('click', e => {
+    const photoBtn = e.target.closest('[data-complaint-photo-btn]');
+    if (photoBtn) document.querySelector(`[data-complaint-photo="${photoBtn.dataset.complaintPhotoBtn}"]`)?.click();
+
+    const delBtn = e.target.closest('[data-complaint-delete]');
+    if (delBtn) {
+      const idx = +delBtn.dataset.complaintDelete;
+      if (!confirm('Delete this complaint?')) return;
+      complaints.splice(idx, 1);
+      renderComplaints();
+    }
+  });
+
+  document.getElementById('btn-close-all-done').addEventListener('click', () => {
+    complaints.forEach(c => {
+      if (c.status === 'done') c.status = 'closed';
+    });
+    renderComplaints();
+  });
+
+  function exportComplaints() {
+    downloadCsv('complaints.csv', [
+      ['Date','Flat','Floor','Category','Details','Status','Submitted at','Resolved at','Photos'],
+      ...complaints.map(c => [c.date, c.flat, c.floor, c.category, c.desc, statusLabel(c.status), c.createdAtDisplay || '', c.resolvedAtDisplay || '', (c.photos || []).length])
+    ]);
+  }
+  document.getElementById('export-complaints-admin').addEventListener('click', exportComplaints);
+
+  const tType = document.getElementById('t-type');
+  const tCobwebWrap = document.getElementById('t-cobweb-floors-wrap');
+  const tCobwebFloors = document.getElementById('t-cobweb-floors');
+  const filterDate = document.getElementById('filter-date');
+
+  tType.addEventListener('change', () => {
+    tCobwebWrap.style.display = tType.value === 'Cobweb removal' ? 'block' : 'none';
+  });
+
+  function renderTasks() {
+    const list = document.getElementById('task-list');
+    const empty = document.getElementById('tasks-empty');
+    list.innerHTML = '';
+    let doneCount = 0;
+    let shown = 0;
+    const dateF = filterDate.value;
+
+    tasks.forEach((t, index) => {
+      if (currentRole === 'staff' && dateF && t.date !== dateF) return;
+      if (t.status === 'Done' && t.date === today) doneCount++;
+      shown++;
+
+      let label = t.type || '';
+      if (t.type === 'Cobweb removal' && t.cobwebFloors && t.cobwebFloors.length) label += ` (Floors: ${t.cobwebFloors.join(', ')})`;
+
+      const photoHtml = (t.photos && t.photos.length)
+        ? `<div class="photo-links">${t.photos.map((p,idx)=>`<a class="photo-link" href="${p.url}" target="_blank">📷 Photo ${idx+1}</a>`).join('')}</div>`
+        : '';
+
+      const remarkHtml = t.remark ? `<div class="remark-badge">⚠ ${t.remark}</div>` : '';
+
+      let updateHtml = '';
+      if (currentRole === 'staff' || currentRole === 'admin') {
+        const opts = ['Pending','In progress','Done','Not Done'].map(o => `<option value="${o}" ${t.status===o?'selected':''}>${o}</option>`).join('');
+        updateHtml = `
+          <div class="update-section">
+            <select data-task-status="${index}">${opts}</select>
+            ${t.status === 'Not Done' ? `<textarea data-task-remark="${index}" placeholder="Reason / remark">${t.remark || ''}</textarea>` : ''}
+            <input type="file" accept="image/*" multiple data-task-photo="${index}" style="display:none;" />
+            <button type="button" class="btn-photo" data-task-photo-btn="${index}">📷 Add photos</button>
+          </div>`;
+      }
+
+      let adminActions = '';
+      if (currentRole === 'admin') {
+        adminActions = `
+          <div class="admin-actions">
+            <button class="btn-sm" data-task-edit="${index}">Edit</button>
+            <button class="btn-danger" data-task-delete="${index}">Delete</button>
+          </div>`;
+      }
+
+      const div = document.createElement('div');
+      div.className = 'item-card';
+      div.innerHTML = `
+        <div class="item-row">
+          <div>
+            <div class="item-title">${label}</div>
+            <div class="item-meta">${t.date} | ${t.shift} | ${t.area}</div>
+          </div>
+          <span class="pill ${taskStatusClass(t.status)}">${t.status}</span>
+        </div>
+        ${t.desc ? `<div class="item-desc">${t.desc} · <em>${t.frequency}</em></div>` : ''}
+        ${remarkHtml}
+        ${photoHtml}
+        ${updateHtml}
+        ${adminActions}
+      `;
+      list.appendChild(div);
+    });
+
+    empty.style.display = shown ? 'none' : 'block';
+    document.getElementById('summary-done').textContent = doneCount;
+  }
+
+  filterDate.addEventListener('change', renderTasks);
+
+  document.getElementById('task-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = {
+      type: tType.value,
+      date: document.getElementById('t-date').value,
+      shift: document.getElementById('t-shift').value,
+      area: document.getElementById('t-area').value,
+      desc: document.getElementById('t-desc').value.trim(),
+      frequency: document.getElementById('t-frequency').value,
+      status: document.getElementById('t-status').value,
+      photos: [],
+      cobwebFloors: [],
+      remark: ''
+    };
+    if (t.type === 'Cobweb removal') t.cobwebFloors = Array.from(tCobwebFloors.options).filter(o => o.selected).map(o => o.value);
+    if (!t.date ) { alert('Please fill date and task details.'); return; }
+    tasks.push(t);
+    e.target.reset();
+    document.getElementById('t-date').value = today;
+    tCobwebWrap.style.display = 'none';
+    renderTasks();
+  });
+
+  document.getElementById('view-tasks').addEventListener('change', e => {
+    const si = e.target.dataset.taskStatus;
+    const ri = e.target.dataset.taskRemark;
+    const pi = e.target.dataset.taskPhoto;
+    if (si !== undefined) {
+      tasks[+si].status = e.target.value;
+      renderTasks();
+      return;
+    }
+    if (ri !== undefined) {
+      tasks[+ri].remark = e.target.value;
+      return;
+    }
+    if (pi !== undefined) {
+      const idx = +pi;
+      readFiles(Array.from(e.target.files || []), newPhotos => {
+        tasks[idx].photos = [...(tasks[idx].photos || []), ...newPhotos];
+        renderTasks();
+      });
+    }
+  });
+
+  document.getElementById('view-tasks').addEventListener('blur', e => {
+    if (e.target.dataset.taskRemark !== undefined) tasks[+e.target.dataset.taskRemark].remark = e.target.value;
+  }, true);
+
+  document.getElementById('view-tasks').addEventListener('click', e => {
+    const photoBtn = e.target.closest('[data-task-photo-btn]');
+    if (photoBtn) document.querySelector(`[data-task-photo="${photoBtn.dataset.taskPhotoBtn}"]`)?.click();
+
+    const delBtn = e.target.closest('[data-task-delete]');
+    if (delBtn) {
+      const idx = +delBtn.dataset.taskDelete;
+      if (!confirm('Delete this task?')) return;
+      tasks.splice(idx, 1);
+      renderTasks();
+    }
+
+    const editBtn = e.target.closest('[data-task-edit]');
+    if (editBtn) {
+      const index = +editBtn.dataset.taskEdit;
+      const t = tasks[index];
+      tType.value = t.type;
+      document.getElementById('t-date').value = t.date;
+      document.getElementById('t-shift').value = t.shift;
+      document.getElementById('t-area').value = t.area;
+      document.getElementById('t-desc').value = t.desc;
+      document.getElementById('t-frequency').value = t.frequency;
+      document.getElementById('t-status').value = t.status;
+      tCobwebWrap.style.display = t.type === 'Cobweb removal' ? 'block' : 'none';
+      if (t.cobwebFloors) Array.from(tCobwebFloors.options).forEach(o => o.selected = t.cobwebFloors.includes(o.value));
+      tasks.splice(index, 1);
+      renderTasks();
+      requestedRole = 'admin';
+      syncRoleButtons();
+      applyRole();
+      currentView = 'tasks';
+      tabBtns.forEach(b => b.classList.toggle('active', b.dataset.view === 'tasks'));
+      views.forEach(v => v.classList.toggle('active', v.id === 'view-tasks'));
+      document.getElementById('admin-task-block').scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+
+  document.getElementById('export-tasks-admin').addEventListener('click', () => {
+    downloadCsv('tasks.csv', [
+      ['Date','Shift','Area','Task type','Cobweb floors','Details','Frequency','Status','Remark','Photos'],
+      ...tasks.map(t => [t.date, t.shift, t.area, t.type, (t.cobwebFloors || []).join(', '), t.desc, t.frequency, t.status, t.remark || '', (t.photos || []).length])
+    ]);
+  });
+
+  setInterval(() => { renderComplaints(); renderTasks(); }, 30000);
+
+  syncRoleButtons();
+  applyRole();
+
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
